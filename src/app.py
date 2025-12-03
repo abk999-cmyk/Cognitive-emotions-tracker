@@ -9,7 +9,7 @@ import logging
 import time
 import threading
 import cv2
-from flask import Flask, render_template, jsonify, Response
+from flask import Flask, render_template, jsonify, Response, request
 from flask_socketio import SocketIO, emit
 
 # Add src directory to path
@@ -24,8 +24,10 @@ from config import (
     PROCESSING_CONFIG,
     LOGGING_CONFIG,
     EMOTION_LIST,
-    TONE_OVERRIDES
+    TONE_OVERRIDES,
+    MEMORY_CONFIG
 )
+from memory_database import MemoryDatabase
 
 # Setup logging
 os.makedirs(os.path.dirname(LOGGING_CONFIG['log_file']), exist_ok=True)
@@ -55,10 +57,14 @@ chatbot = None
 tracking_active = False
 emission_thread = None
 
+# Memory system components
+memory_db = None
+current_session_id = None
+
 
 def initialize_processors():
     """Initialize all processing components"""
-    global video_processor, audio_processor, emotion_fusion, chatbot
+    global video_processor, audio_processor, emotion_fusion, chatbot, memory_db
     
     try:
         logger.info("Initializing emotion tracking system...")
@@ -68,6 +74,11 @@ def initialize_processors():
         audio_processor = AudioProcessor()
         emotion_fusion = EmotionFusion()
         chatbot = EmotionAwareChatbot()
+        
+        # Initialize memory database
+        if MEMORY_CONFIG.get('enabled', True):
+            memory_db = MemoryDatabase()
+            logger.info("Memory database initialized")
         
         logger.info("Processors initialized successfully")
         return True
@@ -208,7 +219,7 @@ def handle_disconnect():
 @socketio.on('start_tracking')
 def handle_start_tracking():
     """Start emotion tracking"""
-    global tracking_active, emission_thread
+    global tracking_active, emission_thread, current_session_id
     
     try:
         if tracking_active:
@@ -238,6 +249,11 @@ def handle_start_tracking():
             audio_processor.start()
             logger.info("Audio processor started")
         
+        # Create memory session if enabled
+        if memory_db and MEMORY_CONFIG.get('enabled', True):
+            current_session_id = memory_db.create_session()
+            logger.info(f"Memory session created: {current_session_id}")
+        
         # Start emission thread
         tracking_active = True
         emission_thread = threading.Thread(target=emit_emotion_updates, daemon=True)
@@ -261,7 +277,7 @@ def handle_start_tracking():
 @socketio.on('stop_tracking')
 def handle_stop_tracking():
     """Stop emotion tracking"""
-    global tracking_active
+    global tracking_active, current_session_id
     
     try:
         if not tracking_active:
@@ -288,6 +304,18 @@ def handle_stop_tracking():
         # Reset fusion state
         if emotion_fusion:
             emotion_fusion.reset()
+        
+        # End memory session if active
+        if memory_db and current_session_id and MEMORY_CONFIG.get('enabled', True):
+            memory_db.end_session(current_session_id)
+            logger.info(f"Memory session ended: {current_session_id}")
+            
+            # Auto-generate insights if enabled
+            if MEMORY_CONFIG.get('auto_generate_insights', True):
+                memory_db.generate_insights()
+                logger.info("Insights generated")
+            
+            current_session_id = None
         
         emit('tracking_response', {
             'success': True,
@@ -371,8 +399,6 @@ def handle_toggle_processing(data):
 def chat():
     """Send a message to the emotion-aware AI assistant"""
     try:
-        from flask import request
-        
         # Get request data
         data = request.get_json()
         
@@ -404,6 +430,18 @@ def chat():
         
         if result['success']:
             logger.info(f"Chat response generated with tone: {result.get('tone_used', 'unknown')}")
+            
+            # Save emotion snapshot for this message if memory is enabled
+            if (memory_db and current_session_id and 
+                MEMORY_CONFIG.get('enabled', True) and 
+                MEMORY_CONFIG.get('snapshot_on_message', True)):
+                memory_db.add_emotion_snapshot(
+                    current_session_id, 
+                    current_emotions,
+                    message_context=user_message[:100]  # First 100 chars for context
+                )
+                logger.debug(f"Emotion snapshot saved for session {current_session_id}")
+            
             return jsonify(result)
         else:
             logger.error(f"Chat error: {result.get('error', 'Unknown error')}")
@@ -493,9 +531,6 @@ def get_chat_stats():
 def ui_log():
     """Receive and log UI client-side events"""
     try:
-        from flask import request
-        import json
-        
         data = request.get_json()
         
         if not data or 'logs' not in data:
@@ -534,6 +569,316 @@ def get_tone_overrides():
         })
     except Exception as e:
         logger.error(f"Error getting tone overrides: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+# ============================================================================
+# MEMORY DASHBOARD API ROUTES
+# ============================================================================
+
+@app.route('/memory')
+def memory_dashboard():
+    """Serve the memory dashboard page"""
+    return render_template('memory.html')
+
+
+@app.route('/api/memory/sessions', methods=['GET'])
+def get_memory_sessions():
+    """Get recent tracking sessions"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        limit = request.args.get('limit', 20, type=int)
+        sessions = memory_db.get_sessions(limit=limit)
+        
+        return jsonify({
+            'success': True,
+            'sessions': sessions,
+            'count': len(sessions)
+        })
+    except Exception as e:
+        logger.error(f"Error getting memory sessions: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/timeline', methods=['GET'])
+def get_memory_timeline():
+    """Get emotion timeline data for graphing"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        days = request.args.get('days', 7, type=int)
+        timeline = memory_db.get_emotion_timeline(days=days)
+        
+        return jsonify({
+            'success': True,
+            'timeline': timeline,
+            'count': len(timeline)
+        })
+    except Exception as e:
+        logger.error(f"Error getting memory timeline: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/health-scores', methods=['GET'])
+def get_memory_health_scores():
+    """Get weekly emotional health scores"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        weeks = request.args.get('weeks', 4, type=int)
+        scores = memory_db.get_weekly_health_scores(weeks=weeks)
+        
+        # Calculate current week if not present
+        current_week_score = memory_db.calculate_weekly_health_score()
+        
+        return jsonify({
+            'success': True,
+            'scores': scores,
+            'current_week': current_week_score
+        })
+    except Exception as e:
+        logger.error(f"Error getting health scores: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/memories', methods=['GET'])
+def get_conversation_memories():
+    """Get conversation memories"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        limit = request.args.get('limit', 10, type=int)
+        memory_type = request.args.get('type', None)
+        memories = memory_db.get_memories(limit=limit, memory_type=memory_type)
+        
+        return jsonify({
+            'success': True,
+            'memories': memories,
+            'count': len(memories)
+        })
+    except Exception as e:
+        logger.error(f"Error getting memories: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/memories', methods=['POST'])
+def add_conversation_memory():
+    """Add a new conversation memory"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        data = request.get_json()
+        if not data or 'content' not in data:
+            return jsonify({
+                'success': False,
+                'error': 'Content is required'
+            }), 400
+        
+        success = memory_db.add_memory(
+            content=data['content'],
+            memory_type=data.get('type', 'note'),
+            importance=data.get('importance', 0.5),
+            emotions=data.get('emotions'),
+            session_id=current_session_id
+        )
+        
+        return jsonify({
+            'success': success,
+            'message': 'Memory added' if success else 'Failed to add memory'
+        })
+    except Exception as e:
+        logger.error(f"Error adding memory: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/insights', methods=['GET'])
+def get_memory_insights():
+    """Get AI-generated insights"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        limit = request.args.get('limit', 10, type=int)
+        insights = memory_db.get_insights(limit=limit)
+        
+        return jsonify({
+            'success': True,
+            'insights': insights,
+            'count': len(insights)
+        })
+    except Exception as e:
+        logger.error(f"Error getting insights: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/generate-insights', methods=['POST'])
+def generate_memory_insights():
+    """Generate new insights based on pattern detection"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        insights = memory_db.generate_insights()
+        
+        return jsonify({
+            'success': True,
+            'insights': insights,
+            'count': len(insights),
+            'message': f'Generated {len(insights)} insights'
+        })
+    except Exception as e:
+        logger.error(f"Error generating insights: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/statistics', methods=['GET'])
+def get_memory_statistics():
+    """Get overall memory statistics"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        stats = memory_db.get_statistics()
+        
+        return jsonify({
+            'success': True,
+            'statistics': stats
+        })
+    except Exception as e:
+        logger.error(f"Error getting statistics: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/clear', methods=['DELETE'])
+def clear_memory_data():
+    """Clear all memory data"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        success = memory_db.clear_all_data()
+        
+        if success:
+            logger.info("Memory data cleared by user request")
+            return jsonify({
+                'success': True,
+                'message': 'All memory data cleared'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Failed to clear data'
+            }), 500
+    except Exception as e:
+        logger.error(f"Error clearing memory data: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/export', methods=['GET'])
+def export_memory_data():
+    """Export all memory data as JSON"""
+    try:
+        if not memory_db:
+            return jsonify({
+                'success': False,
+                'error': 'Memory system not initialized'
+            }), 500
+        
+        data = memory_db.export_to_json()
+        
+        # Return as downloadable JSON
+        response = jsonify(data)
+        response.headers['Content-Disposition'] = 'attachment; filename=emotion_memory_export.json'
+        return response
+    except Exception as e:
+        logger.error(f"Error exporting memory data: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/memory/status', methods=['GET'])
+def get_memory_status():
+    """Get memory system status"""
+    try:
+        return jsonify({
+            'success': True,
+            'enabled': MEMORY_CONFIG.get('enabled', True),
+            'initialized': memory_db is not None,
+            'active_session': current_session_id,
+            'config': {
+                'max_snapshots': MEMORY_CONFIG.get('max_snapshots', 10000),
+                'max_sessions': MEMORY_CONFIG.get('max_sessions', 100),
+                'auto_generate_insights': MEMORY_CONFIG.get('auto_generate_insights', True),
+                'snapshot_on_message': MEMORY_CONFIG.get('snapshot_on_message', True)
+            }
+        })
+    except Exception as e:
+        logger.error(f"Error getting memory status: {e}")
         return jsonify({
             'success': False,
             'error': str(e)

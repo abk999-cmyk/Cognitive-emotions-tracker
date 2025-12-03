@@ -13,9 +13,12 @@ A real-time cognitive and emotional state tracking system that analyzes live vid
 - **Multimodal Analysis**: Combines video and audio data for comprehensive emotion profiling
 - **30 Emotion Categories**: Tracks basic emotions plus complex states like receptiveness, awareness, trust, and more
 - **Web Dashboard**: Beautiful, responsive interface with live updates
+- **Memory Dashboard**: Track emotional journey over time with insights and health scores
+- **Emotion-Aware AI Chat**: GPT-4 powered assistant that adapts responses to your emotional state
 - **Apple M3 Optimized**: Leverages Metal Performance Shaders (MPS) for GPU acceleration
 - **Low Latency**: Updates every 0.5 seconds for smooth real-time tracking
 - **Temporal Smoothing**: Reduces jitter for stable emotion readings
+- **SQLite Data Persistence**: Local storage for sessions, emotion snapshots, and insights
 
 ## 📊 Tracked Emotions
 
@@ -184,17 +187,31 @@ Project/
 │   ├── video_processor.py     # Facial emotion recognition
 │   ├── audio_processor.py     # Speech emotion recognition
 │   ├── emotion_fusion.py      # Multimodal emotion fusion
+│   ├── openai_chat.py         # Emotion-aware AI chatbot
+│   ├── memory_database.py     # SQLite memory storage
 │   └── config.py              # Configuration settings
 ├── static/
 │   ├── css/
-│   │   └── style.css          # Dashboard styling
+│   │   ├── design-system.css  # Design tokens and base styles
+│   │   ├── components.css     # UI components
+│   │   ├── layout-grid.css    # Grid layouts
+│   │   ├── chat-modals.css    # Chat and modal styles
+│   │   └── memory.css         # Memory dashboard styles
 │   └── js/
-│       └── dashboard.js       # Real-time UI updates
+│       ├── dashboard.js       # Real-time UI updates
+│       ├── chat.js            # Chat functionality
+│       ├── memory_dashboard.js # Memory dashboard
+│       ├── visualizations.js  # Timeline charts
+│       └── settings.js        # Settings modal
 ├── templates/
-│   └── index.html             # Main dashboard interface
+│   ├── index.html             # Main dashboard interface
+│   └── memory.html            # Memory dashboard page
+├── data/
+│   └── memory.db              # SQLite database (auto-created)
 ├── logs/
 │   ├── emotion_tracker.log    # Application logs
 │   └── errors.log             # Error logs
+├── docs/                      # Documentation
 ├── .venv311/                  # Virtual environment
 ├── requirements.txt           # Python dependencies
 └── README.md                  # This file

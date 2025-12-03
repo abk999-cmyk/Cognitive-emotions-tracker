@@ -181,6 +181,75 @@ Everyone deserves access to emotion tracking, regardless of ability.
 
 ---
 
+## 🧠 **Memory Dashboard**
+**Access:** Click "Memory" link in header or navigate to `/memory`
+
+### **What It Does**
+The Memory Dashboard tracks your emotional journey over time, storing session data and generating insights about your emotional patterns.
+
+### **Features**
+
+#### **Statistics Summary Bar**
+- **Total Sessions** - Number of completed tracking sessions
+- **Messages Tracked** - Total chat messages with emotion snapshots
+- **Avg Session** - Average session duration
+- **Avg Mood** - Average mood score (0-10 scale)
+- **Most Common** - Your most frequently expressed emotion
+
+#### **Details Remembered Panel**
+- Stores conversation memories and notes
+- Add notes manually via "+ Add Note" button
+- Memory types: Note, Preference, Topic, Important Moment
+- Importance scores (0.0-1.0) for prioritization
+
+#### **Emotional Health Scores**
+- Weekly health scores (0-10 scale)
+- Based on positive vs negative emotion balance
+- Score colors: Green (>7), Yellow (4-7), Red (<4)
+
+#### **Emotional State Over Time Graph**
+- Interactive Chart.js line graph
+- Shows top 5 emotions over time
+- Adjustable time range: 7, 14, or 30 days
+- Hover for exact values
+
+#### **Key Insights**
+- AI-generated insights from pattern detection
+- Categories: Pattern, Recommendation, Positive
+- Confidence scores for each insight
+- Click "Generate Insights" to refresh
+
+#### **Recent Sessions**
+- List of completed tracking sessions
+- Shows date, duration, message count
+- Mood badge (Good/Neutral/Low)
+- Dominant emotion and score
+
+### **Actions**
+1. **Generate Insights** - Analyze patterns and create new insights
+2. **Export Results** - Download all data as JSON file
+3. **Clear All Memory** - Delete all stored data (with confirmation)
+4. **Add Note** - Manually add a memory/note
+
+### **Data Storage**
+- **SQLite database** at `data/memory.db`
+- Emotion snapshots saved on each chat message
+- Sessions created/ended automatically with tracking
+- All data stored locally - nothing sent externally
+
+### **Configuration (in `config.py`)**
+```python
+MEMORY_CONFIG = {
+    'enabled': True,
+    'max_snapshots': 10000,
+    'max_sessions': 100,
+    'auto_generate_insights': True,
+    'snapshot_on_message': True,
+}
+```
+
+---
+
 ## 🎯 **Quick Tips**
 
 ### **First Time Using?**

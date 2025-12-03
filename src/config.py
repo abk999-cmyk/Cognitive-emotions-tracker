@@ -154,4 +154,14 @@ TONE_OVERRIDES = {
     'patient': 'Always use a clear and patient tone'
 }
 
+# Memory System Configuration
+MEMORY_CONFIG = {
+    'enabled': True,  # Enable/disable memory tracking
+    'max_snapshots': 10000,  # Maximum emotion snapshots to store
+    'max_sessions': 100,  # Maximum sessions to keep
+    'auto_generate_insights': True,  # Auto-generate insights on session end
+    'snapshot_on_message': True,  # Save emotion snapshot on each chat message
+    'data_dir': BASE_DIR / 'data',  # Directory for database and exports
+}
+
 
