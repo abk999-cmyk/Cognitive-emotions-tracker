@@ -1,18 +1,6 @@
-Flask==3.0.0
-Flask-SocketIO==5.3.5
-opencv-python==4.8.1.78
-deepface==0.0.79
-librosa==0.10.1
-transformers==4.35.0
-torch==2.1.0
-pyaudio==0.2.14
-numpy==1.24.3
-python-engineio==4.8.0
-python-socketio==5.10.0
-soundfile==0.12.1
-tensorflow==2.15.0
-mediapipe==0.10.8
-openai>=1.30.0
-python-dotenv==1.0.0
-
-
+# Cognitive Emotions Tracker v2 (runtime). Python 3.11+.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+numpy>=2.0
+scipy>=1.13
+pynput>=1.7   # optional desk activity (keyboard/mouse counts), off by default

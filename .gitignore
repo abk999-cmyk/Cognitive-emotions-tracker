@@ -102,3 +102,14 @@ temp/
 test_installation.py
 
 
+
+# v2: the app's own browser code lives in static/js/lib (not a Python build dir)
+!static/js/lib/
+
+# v2: local data and vendored third-party assets (fetched by scripts/fetch_assets.sh)
+data/
+static/vendor/
+static/models/
+tests/e2e/fixtures/
+tests/e2e/artifacts/
+node_modules/

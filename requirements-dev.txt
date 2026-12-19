@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8
+httpx>=0.27
+playwright>=1.45   # end-to-end test; drives the installed Google Chrome with fake camera/mic
+pillow>=10         # builds the synthetic test clip

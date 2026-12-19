@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cognitive Emotions Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2213%22 fill=%22none%22 stroke=%22%237aa2ff%22 stroke-width=%225%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script type="module" src="/static/js/main.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>Cognitive Emotions Tracker</h1>
+      <p>v2 · runs only on this Mac · nothing recorded</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="live" aria-selected="true">Live</button>
+    <button role="tab" data-tab="history" aria-selected="false">History</button>
+    <button role="tab" data-tab="lie" aria-selected="false">Lie detector <span class="tag">for fun</span></button>
+    <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+  </nav>
+  <div class="status">
+    <span class="chip" id="chip-camera" title="Camera"><i></i><span>Camera</span></span>
+    <span class="chip" id="chip-mic" title="Microphone"><i></i><span>Mic</span></span>
+    <span class="chip" id="chip-desk" title="Keyboard/mouse counts (Settings)"><i></i><span>Desk</span></span>
+    <span class="chip" id="chip-server" title="Local server"><i></i><span>Server</span></span>
+    <span id="session-clock" class="clock" title="Current session">—</span>
+    <button id="btn-track" class="btn primary">Start tracking</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============================================================ LIVE -->
+  <section id="tab-live" class="tab active" role="tabpanel">
+    <div id="first-run" class="banner">
+      <div>
+        <h2>Start tracking to begin</h2>
+        <p>Your camera and microphone are analysed inside this page. Only numbers (blink rate, pitch, head pose…) go to
+          the tracker on this Mac. No video or audio is recorded or sent anywhere. After the first start it starts by
+          itself whenever you open this page.</p>
+      </div>
+      <button class="btn primary big" data-action="start">Start tracking</button>
+    </div>
+
+    <div class="live-grid">
+      <div class="col-main">
+        <div class="cards" id="cards"></div>
+
+        <div class="panel readout">
+          <div class="readout-text">
+            <div class="eyebrow">Readout <button class="info" data-tip="emotion">i</button></div>
+            <div id="emotion-label" class="big-label">—</div>
+            <div id="emotion-help" class="muted"></div>
+            <div id="emotion-conf" class="conf-line"></div>
+          </div>
+          <div class="map-wrap">
+            <canvas id="emotion-map" aria-label="Arousal vs expression map"></canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Last 10 minutes</h3>
+            <div class="legend" id="live-legend"></div>
+          </div>
+          <canvas id="live-chart" class="chart"></canvas>
+        </div>
+        <p class="honesty">Estimated from your signals vs your own baseline (50 = your usual). Face measures describe
+          <em>expression</em>, not what you feel. <a href="#" data-goto="settings" data-anchor="about">How each is computed</a></p>
+      </div>
+
+      <aside class="col-side">
+        <div class="panel preview-panel" id="preview-panel">
+          <canvas id="preview" class="preview"></canvas>
+          <div class="preview-note"><span id="face-status">Camera off</span> · only numbers leave this page</div>
+        </div>
+        <div class="panel">
+          <h3>Signals</h3>
+          <dl id="raw-list" class="raw"></dl>
+        </div>
+        <div class="panel">
+          <h3>Baseline</h3>
+          <div id="baseline-status" class="muted small"></div>
+          <div class="calib-buttons">
+            <button id="btn-calm" class="btn">Record 2-min calm baseline</button>
+            <button id="btn-rt" class="btn">1-min reaction test</button>
+          </div>
+          <p class="muted small">Both optional. The baseline learns by itself as you use the app.</p>
+          <div id="rt-last" class="muted small"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========================================================= HISTORY -->
+  <section id="tab-history" class="tab" role="tabpanel">
+    <div class="history-grid">
+      <aside class="col-side">
+        <div class="panel">
+          <h3>Days</h3>
+          <ul id="day-list" class="list"></ul>
+        </div>
+        <div class="panel">
+          <h3>Reaction tests</h3>
+          <ul id="rt-list" class="list small"></ul>
+        </div>
+      </aside>
+      <div class="col-main">
+        <div class="panel">
+          <div class="panel-head">
+            <h3 id="hist-title">Pick a day or a session</h3>
+            <div class="legend" id="hist-legend"></div>
+          </div>
+          <div id="hist-summary" class="summary-grid"></div>
+          <canvas id="hist-states" class="chart tall"></canvas>
+          <div class="panel-head sub"><h4>Raw signals</h4><div class="legend" id="hist-raw-legend"></div></div>
+          <canvas id="hist-raw" class="chart"></canvas>
+        </div>
+        <div class="panel">
+          <h3>Sessions</h3>
+          <table class="table" id="session-table">
+            <thead><tr><th>Started</th><th>Length</th><th>Arousal</th><th>Effort</th><th>Fatigue</th><th>Attention</th><th>Most common readout</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== LIE DETECTOR -->
+  <section id="tab-lie" class="tab" role="tabpanel">
+    <div id="lie-off" class="banner hidden">
+      <div><h2>The lie detector needs the camera and microphone</h2><p>Start tracking, then face the camera and talk.</p></div>
+      <button class="btn primary big" data-action="start">Start tracking</button>
+    </div>
+    <div class="lie-grid">
+      <div class="panel lie-video">
+        <canvas id="lie-preview" class="preview"></canvas>
+        <div id="lie-cal" class="lie-cal">
+          <div>Learning this person's normal… chat normally for about 20 seconds.</div>
+          <div class="progress"><div id="lie-cal-bar"></div></div>
+        </div>
+      </div>
+      <div class="panel lie-meter">
+        <div class="lie-head">
+          <h2>Lie detector <span class="tag">for fun — not a real lie detector</span> <button class="info" data-tip="lie">i</button></h2>
+          <button id="lie-reset" class="btn">New person</button>
+        </div>
+        <div id="lie-verdict" class="verdict unclear">—</div>
+        <canvas id="lie-gauge" class="gauge"></canvas>
+        <div class="tri-bar" id="lie-bar">
+          <div class="seg truth" style="width:0%"></div><div class="seg unclear" style="width:100%"></div><div class="seg lie" style="width:0%"></div>
+        </div>
+        <div class="tri-labels">
+          <span class="t-truth">Truth <b id="p-truth">–</b></span>
+          <span class="t-unclear">Unclear <b id="p-unclear">–</b></span>
+          <span class="t-lie">Lie <b id="p-lie">–</b></span>
+        </div>
+        <div class="strip-head"><span>Last 90 seconds</span><span class="muted small">truth · unclear · lie</span></div>
+        <canvas id="lie-strip" class="strip"></canvas>
+        <h4>What it's reacting to</h4>
+        <ul id="lie-cues" class="cue-list"><li class="muted">Waiting for a face and a voice…</li></ul>
+      </div>
+      <div class="panel lie-answers">
+        <h3>Answers</h3>
+        <p class="muted small">Each time someone finishes speaking, that answer gets its own reading. Not saved.</p>
+        <ol id="lie-answers" class="answers"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= SETTINGS -->
+  <section id="tab-settings" class="tab" role="tabpanel">
+    <div class="settings-grid">
+      <div class="panel">
+        <h3>Tracking</h3>
+        <label class="toggle"><input type="checkbox" id="set-auto"><span></span>Start tracking automatically when this page opens</label>
+        <label class="toggle"><input type="checkbox" id="set-preview"><span></span>Show the camera preview</label>
+        <p class="muted small">Keep this page open (it can sit behind other windows) and tracking continues. A session
+          ends after 90 seconds without your face in view, speech or desk activity.</p>
+      </div>
+      <div class="panel">
+        <h3>Desk activity <span class="muted small">(optional, off by default)</span></h3>
+        <label class="toggle"><input type="checkbox" id="set-desk"><span></span>Count keystrokes and mouse clicks</label>
+        <p class="muted small">Counts only, never which keys. macOS must allow the app that runs <code>start.sh</code>
+          (e.g. Terminal) under System Settings → Privacy &amp; Security → <b>Accessibility</b> and
+          <b>Input Monitoring</b>. You grant that yourself; restart the tracker afterwards.</p>
+        <div id="desk-status" class="muted small"></div>
+      </div>
+      <div class="panel">
+        <h3>Baseline</h3>
+        <div id="set-baseline" class="muted small"></div>
+        <button id="btn-reset-baseline" class="btn">Reset my baseline</button>
+      </div>
+      <div class="panel">
+        <h3>Data</h3>
+        <p class="muted small">Stored in <code>data/tracker.db</code> next to the app: 5-second averages of the numbers
+          you see, reaction tests and baselines. No video, audio, keystrokes or lie-meter readings.</p>
+        <div id="db-size" class="muted small"></div>
+        <button id="btn-delete-all" class="btn danger">Delete all data</button>
+      </div>
+      <div class="panel wide" id="about">
+        <h3>How the estimates are computed</h3>
+        <div id="about-body" class="about"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-box" id="modal-box"></div>
+</div>
+<div id="tooltip" class="tooltip hidden" role="tooltip"></div>
+<div id="toast" class="toast hidden"></div>
+</body>
+</html>
